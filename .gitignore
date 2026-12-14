@@ -1,5 +1,8 @@
 # Created by .ignore support plugin (hsz.mobi)
 
+## Project files and directories
+.worktrees/
+
 ### Local environment hooks
 pre-commit-hook.sh
 
