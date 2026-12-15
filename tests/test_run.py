@@ -96,8 +96,8 @@ class TestParser:
 class TestTakeAction:
     """Unit tests for the `salishsea run` sub-command take_action() method."""
 
-    @staticmethod
     @pytest.fixture
+    @staticmethod
     def mock_run(monkeypatch):
         def _mock_run(desc_file, results_dir, *args, **kwargs):
             return "job submitted message"
@@ -142,8 +142,8 @@ class TestTakeAction:
 class TestRun:
     """Unit tests for `salishsea run` run() function."""
 
-    @staticmethod
     @pytest.fixture
+    @staticmethod
     def mock_build_deflate_script(monkeypatch):
         def _mock_build_deflate_script(run_desc, pattern, result_type, results_dir):
             return "deflate script"
@@ -969,8 +969,8 @@ class TestRun:
 class TestCalcRunSegments:
     """Unit tests for _calc_run_segments() function."""
 
-    @staticmethod
     @pytest.fixture
+    @staticmethod
     def mock_f90nml_read(monkeypatch):
         """Mock the f90nml.read() function."""
 
@@ -1980,8 +1980,8 @@ class TestSubmitSeparateDeflateJobs:
 class TestBuildBatchScript:
     """Unit test for _build_batch_script() function."""
 
-    @staticmethod
     @pytest.fixture
+    @staticmethod
     def mock_path(monkeypatch):
         def _mock_path(path):
             return Path("$HOME/MEOPAR/SalishSeaCmd/salishsea_cmd/run.py")
