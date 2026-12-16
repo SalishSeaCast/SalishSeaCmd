@@ -18,9 +18,10 @@
 
 """SalishSeaCmd prepare sub-command plug-in unit tests"""
 
+import logging
 import os
 from pathlib import Path
-from unittest.mock import call, Mock, patch
+from unittest.mock import Mock, patch
 
 import cliff.app
 import nemo_cmd.prepare
@@ -114,23 +115,73 @@ class TestPrepare:
 class TestRecordVCSRevisions:
     """Unit tests for `salishsea prepare` _record_vcs_revisions() function."""
 
+    @pytest.fixture(autouse=True)
+    @staticmethod
+    def write_repo_rev_calls(monkeypatch):
+        calls = []
+
+        def mock_write_repo_rev_file(repo, run_dir, vcs_func):
+            calls.append((repo, run_dir, vcs_func))
+
+        monkeypatch.setattr(
+            nemo_cmd.prepare, "write_repo_rev_file", mock_write_repo_rev_file
+        )
+        return calls
+
     def test_no_paths_forcing_key(self):
         run_desc = {}
         with pytest.raises(SystemExit):
             salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
 
+    def test_no_git_repo_found(self, write_repo_rev_calls, tmp_path, caplog):
+        nemo_config = tmp_path / "NEMO-4.x" / "cfgs"
+        nemo_config.mkdir(parents=True)
+        xios_code_repo = tmp_path / "XIOS"
+        xios_code_repo.mkdir()
+        run_dir = tmp_path / "run_dir"
+        run_dir.mkdir()
+        run_desc = {
+            "config name": "SalishSea",
+            "paths": {
+                "NEMO code config": os.fspath(nemo_config),
+                "XIOS": os.fspath(xios_code_repo),
+            },
+        }
+        caplog.set_level(logging.ERROR)
+
+        with pytest.raises(SystemExit) as exc_info:
+            salishsea_cmd.prepare._record_vcs_revisions(run_desc, run_dir)
+
+        assert exc_info.value.code == 2
+        assert caplog.records[0].levelname == "ERROR"
+        assert (
+            caplog.records[0].message
+            == f"unable to find Git repo root in or above {nemo_config}"
+        )
+        assert not run_dir.exists()
+        assert write_repo_rev_calls == []
+
     @pytest.mark.parametrize(
         "config_name_key, nemo_code_config_key",
         [("config name", "NEMO code config"), ("config_name", "NEMO-code-config")],
     )
-    @patch("nemo_cmd.prepare.write_repo_rev_file")
+    @pytest.mark.parametrize(
+        "nemo_config_subpath",
+        [Path("NEMOGCM", "CONFIG"), Path("cfgs"), Path(".")],
+    )
     def test_write_repo_rev_file_default_calls(
-        self, m_write, config_name_key, nemo_code_config_key, tmp_path
+        self,
+        write_repo_rev_calls,
+        config_name_key,
+        nemo_code_config_key,
+        nemo_config_subpath,
+        tmp_path,
     ):
-        nemo_code_repo = tmp_path / Path("NEMO-3.6-code")
-        nemo_config = nemo_code_repo / Path("NEMOGCM", "CONFIG")
-        nemo_config.mkdir(parents=True)
-        xios_code_repo = tmp_path / Path("XIOS")
+        nemo_code_repo = tmp_path / "NEMO-code"
+        (nemo_code_repo / ".git").mkdir(parents=True)
+        nemo_config = nemo_code_repo / nemo_config_subpath
+        nemo_config.mkdir(parents=True, exist_ok=True)
+        xios_code_repo = tmp_path / "XIOS"
         xios_code_repo.mkdir()
         run_desc = {
             config_name_key: "SalishSea",
@@ -139,14 +190,48 @@ class TestRecordVCSRevisions:
                 "XIOS": os.fspath(xios_code_repo),
             },
         }
+
         salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
-        assert m_write.call_args_list == [
-            call(
+
+        assert write_repo_rev_calls == [
+            (
                 nemo_code_repo,
                 Path("run_dir"),
                 nemo_cmd.prepare.get_git_revision,
             ),
-            call(
+            (
+                xios_code_repo,
+                Path("run_dir"),
+                nemo_cmd.prepare.get_git_revision,
+            ),
+        ]
+
+    def test_write_repo_rev_file_git_worktree(self, write_repo_rev_calls, tmp_path):
+        nemo_code_repo = tmp_path / "NEMO-worktree"
+        nemo_config = nemo_code_repo / "cfgs"
+        nemo_config.mkdir(parents=True)
+        (nemo_code_repo / ".git").write_text(
+            "gitdir: /path/to/repo/.git/worktrees/wt\n"
+        )
+        xios_code_repo = tmp_path / "XIOS"
+        xios_code_repo.mkdir()
+        run_desc = {
+            "config name": "SalishSea",
+            "paths": {
+                "NEMO code config": os.fspath(nemo_config),
+                "XIOS": os.fspath(xios_code_repo),
+            },
+        }
+
+        salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
+
+        assert write_repo_rev_calls == [
+            (
+                nemo_code_repo,
+                Path("run_dir"),
+                nemo_cmd.prepare.get_git_revision,
+            ),
+            (
                 xios_code_repo,
                 Path("run_dir"),
                 nemo_cmd.prepare.get_git_revision,
@@ -157,18 +242,18 @@ class TestRecordVCSRevisions:
         "config_name_key, nemo_code_config_key",
         [("config name", "NEMO code config"), ("config_name", "NEMO-code-config")],
     )
-    @patch("nemo_cmd.prepare.write_repo_rev_file")
     def test_write_repo_rev_file_vcs_revisions_hg_call(
-        self, m_write, config_name_key, nemo_code_config_key, tmp_path
+        self, write_repo_rev_calls, config_name_key, nemo_code_config_key, tmp_path
     ):
-        nemo_code_repo = tmp_path / Path("NEMO-3.6-code")
-        nemo_config = nemo_code_repo / Path("NEMOGCM", "CONFIG")
+        nemo_code_repo = tmp_path / "NEMO-3.6-code"
+        (nemo_code_repo / ".git").mkdir(parents=True)
+        nemo_config = nemo_code_repo / "NEMOGCM" / "CONFIG"
         nemo_config.mkdir(parents=True)
-        xios_code_repo = tmp_path / Path("XIOS")
+        xios_code_repo = tmp_path / "XIOS"
         xios_code_repo.mkdir()
-        nemo_forcing = tmp_path / Path("NEMO-forcing")
+        nemo_forcing = tmp_path / "NEMO-forcing"
         nemo_forcing.mkdir()
-        ss_run_sets = tmp_path / Path("SS-run-sets")
+        ss_run_sets = tmp_path / "SS-run-sets"
         ss_run_sets.mkdir()
         run_desc = {
             config_name_key: "SalishSea",
@@ -179,8 +264,10 @@ class TestRecordVCSRevisions:
             },
             "vcs revisions": {"hg": [os.fspath(ss_run_sets)]},
         }
+
         salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
-        assert m_write.call_args_list[-1] == call(
+
+        assert write_repo_rev_calls[-1] == (
             Path(os.fspath(ss_run_sets)),
             Path("run_dir"),
             nemo_cmd.prepare.get_hg_revision,
@@ -190,18 +277,18 @@ class TestRecordVCSRevisions:
         "config_name_key, nemo_code_config_key",
         [("config name", "NEMO code config"), ("config_name", "NEMO-code-config")],
     )
-    @patch("nemo_cmd.prepare.write_repo_rev_file")
     def test_write_repo_rev_file_vcs_revisions_git_call(
-        self, m_write, config_name_key, nemo_code_config_key, tmp_path
+        self, write_repo_rev_calls, config_name_key, nemo_code_config_key, tmp_path
     ):
-        nemo_code_repo = tmp_path / Path("NEMO-3.6-code")
-        nemo_config = nemo_code_repo / Path("NEMOGCM", "CONFIG")
+        nemo_code_repo = tmp_path / "NEMO-3.6-code"
+        (nemo_code_repo / ".git").mkdir(parents=True)
+        nemo_config = nemo_code_repo / "NEMOGCM" / "CONFIG"
         nemo_config.mkdir(parents=True)
-        xios_code_repo = tmp_path / Path("XIOS")
+        xios_code_repo = tmp_path / "XIOS"
         xios_code_repo.mkdir()
-        nemo_forcing = tmp_path / Path("NEMO-forcing")
+        nemo_forcing = tmp_path / "NEMO-forcing"
         nemo_forcing.mkdir()
-        ss_run_sets = tmp_path / Path("SS-run-sets")
+        ss_run_sets = tmp_path / "SS-run-sets"
         ss_run_sets.mkdir()
         run_desc = {
             config_name_key: "SalishSea",
@@ -212,8 +299,10 @@ class TestRecordVCSRevisions:
             },
             "vcs revisions": {"git": [os.fspath(ss_run_sets)]},
         }
+
         salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
-        assert m_write.call_args_list[-1] == call(
+
+        assert write_repo_rev_calls[-1] == (
             Path(os.fspath(ss_run_sets)),
             Path("run_dir"),
             nemo_cmd.prepare.get_git_revision,
@@ -223,18 +312,27 @@ class TestRecordVCSRevisions:
         "config_name_key, nemo_code_config_key",
         [("config name", "NEMO code config"), ("config_name", "NEMO-code-config")],
     )
-    @patch("nemo_cmd.prepare.write_repo_rev_file")
+    @pytest.mark.parametrize(
+        "nemo_config_subpath",
+        [Path("NEMOGCM", "CONFIG"), Path("cfgs")],
+    )
     def test_write_repo_rev_file_vcs_revisions_git_call_no_dups(
-        self, m_write, config_name_key, nemo_code_config_key, tmp_path
+        self,
+        write_repo_rev_calls,
+        config_name_key,
+        nemo_code_config_key,
+        nemo_config_subpath,
+        tmp_path,
     ):
-        nemo_code_repo = tmp_path / Path("NEMO-3.6-code")
-        nemo_config = nemo_code_repo / Path("NEMOGCM", "CONFIG")
+        nemo_code_repo = tmp_path / "NEMO-code"
+        (nemo_code_repo / ".git").mkdir(parents=True)
+        nemo_config = nemo_code_repo / nemo_config_subpath
         nemo_config.mkdir(parents=True)
-        xios_code_repo = tmp_path / Path("XIOS")
+        xios_code_repo = tmp_path / "XIOS"
         xios_code_repo.mkdir()
-        nemo_forcing = tmp_path / Path("NEMO-forcing")
+        nemo_forcing = tmp_path / "NEMO-forcing"
         nemo_forcing.mkdir()
-        ss_run_sets = tmp_path / Path("SS-run-sets")
+        ss_run_sets = tmp_path / "SS-run-sets"
         ss_run_sets.mkdir()
         run_desc = {
             config_name_key: "SalishSea",
@@ -247,8 +345,10 @@ class TestRecordVCSRevisions:
                 "git": [os.fspath(ss_run_sets), os.fspath(nemo_code_repo)]
             },
         }
+
         salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
-        assert m_write.call_args_list[-1] == call(
+
+        assert write_repo_rev_calls[-1] == (
             Path(os.fspath(ss_run_sets)),
             Path("run_dir"),
             nemo_cmd.prepare.get_git_revision,
