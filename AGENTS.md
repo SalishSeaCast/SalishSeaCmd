@@ -46,8 +46,9 @@
 4. **Callable Stubs**: Prefer named local `def` functions (not `lambda` expressions or
    `unittest.mock.Mock` instances) for `monkeypatch.setattr()` and simple return-value stubs.
 
-## Git Commits
-- **Only commit when explicitly asked** by the user — do not commit automatically.
+## Git Commits and Remote Actions
+- **Committing:** Agents may commit changes automatically on their working branch once formatting checks and tests pass.
+- **Confirmation required:** Wait for explicit user confirmation before pushing branches, opening a pull request, or deleting a worktree/branch.
 - **Commit message format:**
   - Start with a short imperative sentence (≤50 characters, no period).
   - Leave a blank line.
