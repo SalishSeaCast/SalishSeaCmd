@@ -60,7 +60,7 @@ For non-trivial changes (new features, bug fixes, complex refactors):
 1. Create a new Git worktree inside `.worktrees/` at the project root, rather than working directly in the main checkout.
 2. Name the branch descriptively (e.g., `feature/auth-refactor`, `fix/data-loading`).
 3. After creating the worktree, run `pixi install -e dev` inside it to set up the local environment.
-4. Run all tests and builds inside the worktree environment.
+4. Run all tests and builds inside the worktree environment (from the repo root, you can pass `--manifest-path .worktrees/<name>/pyproject.toml` to `pixi install` and `pixi run` instead of chaining `cd`).
 5. Clean up the worktree and prune the branch once the task is merged or completed.
 
 ## Safety & Constraints
