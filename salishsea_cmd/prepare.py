@@ -139,10 +139,18 @@ def _record_vcs_revisions(run_desc, run_dir):
         nemo_code_config = get_run_desc_value(
             run_desc, ("paths", "NEMO-code-config"), resolve_path=True
         )
+    for parent in (nemo_code_config, *nemo_code_config.parents):
+        if (parent / ".git").exists():
+            nemo_code_repo = parent
+            break
+    else:
+        logger.error(f"unable to find Git repo root in or above {nemo_code_config}")
+        nemo_cmd.prepare.remove_run_dir(run_dir)
+        raise SystemExit(2)
     xios_code_repo = get_run_desc_value(
         run_desc, ("paths", "XIOS"), resolve_path=True, run_dir=run_dir
     )
-    for repo in (nemo_code_config.parent.parent, xios_code_repo):
+    for repo in (nemo_code_repo, xios_code_repo):
         nemo_cmd.prepare.write_repo_rev_file(
             repo, run_dir, nemo_cmd.prepare.get_git_revision
         )
@@ -158,7 +166,7 @@ def _record_vcs_revisions(run_desc, run_dir):
             run_desc, ("vcs revisions", vcs_tool), run_dir=run_dir
         )
         for repo in repos:
-            if not Path(repo) in (nemo_code_config.parent.parent, xios_code_repo):
+            if not Path(repo) in (nemo_code_repo, xios_code_repo):
                 nemo_cmd.prepare.write_repo_rev_file(
                     Path(repo), run_dir, vcs_funcs[vcs_tool]
                 )
