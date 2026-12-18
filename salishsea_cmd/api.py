@@ -95,8 +95,9 @@ def prepare(run_desc_file, nocheck_init=False):
     A UUID named temporary run directory is created and symbolic links
     are created in the directory to the files and directories specifed
     to run NEMO.
-    The output of :command:`hg parents` is recorded in the directory
-    for the NEMO-code and NEMO-forcing repos that the symlinks point to.
+    Git revision and status information is recorded in the directory
+    for the NEMO-code, XIOS, and any configured ``vcs revisions``
+    Git repositories.
     The path to the run directory is returned.
 
     :param run_desc_file: File path/name of the YAML run description file.

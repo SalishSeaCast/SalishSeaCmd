@@ -238,12 +238,8 @@ class TestRecordVCSRevisions:
             ),
         ]
 
-    @pytest.mark.parametrize(
-        "config_name_key, nemo_code_config_key",
-        [("config name", "NEMO code config"), ("config_name", "NEMO-code-config")],
-    )
-    def test_write_repo_rev_file_vcs_revisions_hg_call(
-        self, write_repo_rev_calls, config_name_key, nemo_code_config_key, tmp_path
+    def test_write_repo_rev_file_vcs_revisions_unsupported_vcs(
+        self, write_repo_rev_calls, tmp_path, caplog
     ):
         nemo_code_repo = tmp_path / "NEMO-3.6-code"
         (nemo_code_repo / ".git").mkdir(parents=True)
@@ -251,27 +247,42 @@ class TestRecordVCSRevisions:
         nemo_config.mkdir(parents=True)
         xios_code_repo = tmp_path / "XIOS"
         xios_code_repo.mkdir()
-        nemo_forcing = tmp_path / "NEMO-forcing"
-        nemo_forcing.mkdir()
         ss_run_sets = tmp_path / "SS-run-sets"
         ss_run_sets.mkdir()
+        run_dir = tmp_path / "run_dir"
+        run_dir.mkdir()
         run_desc = {
-            config_name_key: "SalishSea",
+            "config name": "SalishSea",
             "paths": {
-                nemo_code_config_key: os.fspath(nemo_config),
+                "NEMO code config": os.fspath(nemo_config),
                 "XIOS": os.fspath(xios_code_repo),
-                "forcing": os.fspath(nemo_forcing),
             },
             "vcs revisions": {"hg": [os.fspath(ss_run_sets)]},
         }
+        caplog.set_level(logging.ERROR)
 
-        salishsea_cmd.prepare._record_vcs_revisions(run_desc, Path("run_dir"))
+        with pytest.raises(SystemExit) as exc_info:
+            salishsea_cmd.prepare._record_vcs_revisions(run_desc, run_dir)
 
-        assert write_repo_rev_calls[-1] == (
-            Path(os.fspath(ss_run_sets)),
-            Path("run_dir"),
-            nemo_cmd.prepare.get_hg_revision,
+        assert exc_info.value.code == 2
+        assert caplog.records[0].levelname == "ERROR"
+        assert (
+            caplog.records[0].message
+            == 'Unsupported VCS tool "hg" in "vcs revisions" section - only git is supported'
         )
+        assert not run_dir.exists()
+        assert write_repo_rev_calls == [
+            (
+                nemo_code_repo,
+                run_dir,
+                nemo_cmd.prepare.get_git_revision,
+            ),
+            (
+                xios_code_repo,
+                run_dir,
+                nemo_cmd.prepare.get_git_revision,
+            ),
+        ]
 
     @pytest.mark.parametrize(
         "config_name_key, nemo_code_config_key",

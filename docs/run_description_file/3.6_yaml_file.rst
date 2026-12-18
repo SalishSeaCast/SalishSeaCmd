@@ -460,12 +460,11 @@ the number of XIOS servers to run.
 The *optional* :kbd:`vcs revisions` section of the run description file contains lists of version control system repositories for which the revision and status will be recorded in the temporary run and run results directories.
 
 .. note::
-    Revision and status record files for the :file:`NEMO-3.6-code`,
-    and :file:`XIOS` Mercurial repositories listed in the :ref:`NEMO-3.6-Paths` section are always generated,
+    Revision and status record files for the :file:`NEMO-3.6-code`
+    and :file:`XIOS` Git repositories listed in the :ref:`NEMO-3.6-Paths` section are always generated,
     so those repository paths should not be included in the :kbd:`vcs revisions` section.
 
-Here is a
-(somewhat contrived)
+Here is an
 example :kbd:`vcs revisions` section:
 
 .. code-block:: yaml
@@ -479,17 +478,13 @@ example :kbd:`vcs revisions` section:
         - $HOME/MEOPAR/tracers
         - $HOME/MEOPAR/SalishSeaCmd
         - $HOME/MEOPAR/XIOS-ARCH
-      hg:
-        - $HOME/MEOPAR/FVCOM-VHFR-config
 
-The sub-section keys
-(:kbd:`hg` and :kbd:`git` above)
-are the names of the version control tools to use for the repositories listed below them.
-At present only Mercurial
-(:kbd:`hg`)
-and Git
+The sub-section key
+(:kbd:`git` above)
+is the name of the version control tool to use for the repositories listed below it.
+Only Git
 (:kbd:`git`)
-are supported.
+is supported.
 
 The paths listed under the version control tool keys are the repositories of which the revision and status will be recorded.
 
@@ -513,7 +508,6 @@ the files created will be::
   tracers_rev.txt
   SalishSeaCmd_rev.txt
   XIOS-ARCH_rev.txt
-  FVCOM-VHFR-config_rev.txt
 
 For Git repositories,
 each :file:`_rev.txt` file will contain the output of the commands:
@@ -544,27 +538,4 @@ the :command:`nemo prepare` command that :command:`salishsea run` uses will gene
 
 and the list of uncommitted changes and their status codes,
 the output of the :command:`git diff --name-status` command,
-will be appended to the :file:`_rev.txt` file.
-
-For Mercurial repositories,
-each :file:`_rev.txt` file will contain the output of the :command:`hg parents -v` command for the repository.
-That is a record of the last committed revision of the repository that will be in effect for the run.
-For example,
-:file:`FVCOM-VHFR-config_rev.txt` might contain::
-
-  changset:   950:35fc362f3d77866df8c0a8b743aca81359295d59
-  tag:        tip
-  user:       Doug Latornell <djl@douglatornell.ca>
-  date:       Fri Mar 08 15:08:15 2019 -08:00
-  files:      namelists/namelist.numerics.template
-  description:
-  Change namelist.numerics to a template file.
-
-If any of the listed repositories contain uncommitted changes,
-the :command:`nemo prepare` command that :command:`salishsea run` uses will generate a warning message like::
-
-  nemo_cmd.prepare WARNING: There are uncommitted changes in $HOME/MEOPAR/FVCOM-VHFR-config/
-
-and the list of uncommitted changes and their status codes,
-the output of the :command:`hg status -mardC` command,
 will be appended to the :file:`_rev.txt` file.

@@ -71,8 +71,9 @@ class Prepare(cliff.command.Command):
 
         A UUID named directory is created and symbolic links are created
         in the directory to the files and directories specifed to run NEMO.
-        The output of :command:`hg parents` is recorded in the directory
-        for the NEMO-code and NEMO-forcing repos that the symlinks point to.
+        Git revision and status information is recorded in the directory
+        for the NEMO-code, XIOS, and any configured ``vcs revisions``
+        Git repositories.
         The path to the run directory is logged to the console on completion
         of the set-up.
         """
@@ -88,8 +89,9 @@ def prepare(desc_file, nocheck_init):
     The temporary run directory is created with a UUID as its name.
     Symbolic links are created in the directory to the files and
     directories specifed to run NEMO.
-    The output of :command:`hg parents` is recorded in the directory
-    for the NEMO-code and NEMO-forcing repos that the symlinks point to.
+    Git revision and status information is recorded in the directory
+    for the NEMO-code, XIOS, and any configured ``vcs revisions``
+    Git repositories.
     The path to the run directory is returned.
 
     :param desc_file: File path/name of the YAML run description file.
@@ -156,17 +158,20 @@ def _record_vcs_revisions(run_desc, run_dir):
         )
     if "vcs revisions" not in run_desc:
         return
-    vcs_funcs = {
-        "git": nemo_cmd.prepare.get_git_revision,
-        "hg": nemo_cmd.prepare.get_hg_revision,
-    }
     vcs_tools = get_run_desc_value(run_desc, ("vcs revisions",), run_dir=run_dir)
     for vcs_tool in vcs_tools:
+        if vcs_tool != "git":
+            logger.error(
+                f'Unsupported VCS tool "{vcs_tool}" in "vcs revisions" section - '
+                f"only git is supported"
+            )
+            nemo_cmd.prepare.remove_run_dir(run_dir)
+            raise SystemExit(2)
         repos = get_run_desc_value(
             run_desc, ("vcs revisions", vcs_tool), run_dir=run_dir
         )
         for repo in repos:
             if not Path(repo) in (nemo_code_repo, xios_code_repo):
                 nemo_cmd.prepare.write_repo_rev_file(
-                    Path(repo), run_dir, vcs_funcs[vcs_tool]
+                    Path(repo), run_dir, nemo_cmd.prepare.get_git_revision
                 )
