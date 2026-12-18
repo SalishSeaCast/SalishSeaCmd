@@ -377,14 +377,11 @@ The run directory also contains symbolic links to:
   (the file name required by NEMO).
 
 Finally,
-the run directory contains 3 files,
-:file:`NEMO-code_rev.txt`,
-:file:`NEMO-forcing_rev.txt`,
-and :file:`XIOS-code_rev.txt` that contain the output of the :command:`hg parents` command executed in the directories given by the :kbd:`NEMO-code`,
-:kbd:`forcing`,
-and :kbd:`XIOS` keys in the :kbd:`paths` section of the run description file,
-respectively.
-Those file provide a record of the last committed changesets in each of those directories,
+the run directory contains :file:`_rev.txt` files
+(such as :file:`NEMO-code_rev.txt` and :file:`XIOS_rev.txt`,
+plus one for each repository listed in the :kbd:`vcs revisions` section)
+that record Git revision and status information for the repositories given by the :kbd:`NEMO code config` and :kbd:`XIOS` keys in the :kbd:`paths` section and in the :kbd:`vcs revisions` section of the run description file.
+Those files provide a record of the last committed revisions and any uncommitted changes in each of those directories,
 which is important reproducibility information for the run.
 
 

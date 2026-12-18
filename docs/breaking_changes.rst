@@ -22,6 +22,20 @@
 ``SalishSeaCmd`` Changes That Break Backward Compatibility
 *************************************************************
 
+.. _BreakingChangesVersion26.2:
+
+Version 26.2
+============
+
+The following change that was introduced in version 26.2 of the ``SalishSeaCmd``
+package is incompatible with earlier versions:
+
+* Dropped support for Mercurial (``hg``) repositories in the ``vcs revisions``
+  section of run description YAML files.
+  The ``git:`` sub-section key is retained so existing Git-only run description
+  files do not need to be changed.
+
+
 .. _BreakingChangesVersion26.1:
 
 Version 26.1
